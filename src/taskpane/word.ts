@@ -10,6 +10,7 @@ import {
 
 import {
   insertSoftHyphens,
+  protectParagraphEndings,
   removeSoftHyphens,
 } from "./hyphenationRules";
 
@@ -332,25 +333,7 @@ export async function runWord(): Promise<void> {
         );
       }
 
-      // 3. Non-breaking spaces.
-      if (nbspEnabled) {
-        showStatus(
-          "Pridávam pevné medzery…",
-          "busy"
-        );
-
-        const count =
-          await insertNonBreakingSpaces(
-            context,
-            maxLength
-          );
-
-        results.push(
-          `Pridané pevné medzery: ${count}`
-        );
-      }
-
-      // 4. Paragraph formatting.
+      // 3. Paragraph formatting.
       if (fixIndentEnabled) {
         showStatus(
           "Upravujem odseky…",
@@ -368,7 +351,7 @@ export async function runWord(): Promise<void> {
         );
       }
 
-      // 5. Widow and orphan control.
+      // 4. Widow and orphan control.
       if (fixWidowsEnabled) {
         showStatus(
           "Nastavujem kontrolu osamotených riadkov…",
@@ -382,7 +365,7 @@ export async function runWord(): Promise<void> {
         );
       }
 
-      // 6. Hyphenation.
+      // 5. Hyphenation.
       if (fixHyphenationEnabled) {
         const recordTiming = (summary: string) => { hyphenationTiming = summary; };
         if (hyphenMode === "remove") {
@@ -405,12 +388,23 @@ export async function runWord(): Promise<void> {
           );
 
           const count =
-            await insertSoftHyphens(context, recordTiming);
+            await insertSoftHyphens(context, recordTiming, fixWidowsEnabled);
 
           results.push(
             `Pridané miesta delenia slov: ${count}`
           );
         }
+      }
+      if (fixWidowsEnabled && (!fixHyphenationEnabled || hyphenMode === "remove")) {
+        const count = await protectParagraphEndings(context);
+        results.push(`Úpravy krátkych koncov odsekov: ${count}`);
+      }
+
+      // Apply spaces to the final Word ranges after all OOXML replacements.
+      if (nbspEnabled) {
+        showStatus("Pridávam pevné medzery…", "busy");
+        const count = await insertNonBreakingSpaces(context, maxLength);
+        results.push(`Pridané pevné medzery: ${count}`);
       }
     });
 

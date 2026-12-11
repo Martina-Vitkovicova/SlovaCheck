@@ -2,7 +2,7 @@
 import { hyphenateSync } from "hyphen/sk";
 
 const SOFT_HYPHEN = "\u00AD";
-const MIN_WORD_LENGTH = 6;
+const MIN_WORD_LENGTH = 8;
 const HAS_LONG_WORD = new RegExp(`\\p{L}{${MIN_WORD_LENGTH},}`, "u");
 const MIN_PART_LENGTH = 2;
 
@@ -17,11 +17,12 @@ const WORD_NS =
 const XML_NS =
   "http://www.w3.org/XML/1998/namespace";
 
-type Mode = "insert" | "remove";
+type Mode = "insert" | "remove" | "endings";
 
 interface XmlEdit {
   xml: string;
   count: number;
+  endings: number;
 }
 
 interface BlockInspection {
@@ -444,11 +445,59 @@ function removeFromParagraph(
 }
 
 
+// Protect the final word even when Word later reflows the paragraph.
+function endingProtection(text: string) {
+  const match = /(?:^|\s)([\p{L}\u00ad]+)[.,!?:;…“”’»")\]]*[^\S\r\n]*$/u.exec(text);
+  const replacements = new Map<number, string>();
+  const blocked = new Set<number>();
+  if (!match) return { replacements, blocked };
+
+  const word = match[1];
+  const start = match.index + (/^\s/u.test(match[0]) ? 1 : 0);
+  let letters = 0;
+  for (let i = word.length - 1; i >= 0; i--) {
+    if (word[i] === SOFT_HYPHEN) {
+      if (letters <= 2) replacements.set(start + i, "");
+    } else {
+      letters++;
+      if (letters <= 2) blocked.add(start + i);
+    }
+  }
+  if (letters && letters <= 2 && start >= 2 &&
+      text[start - 1] === " " && /\S/u.test(text[start - 2])) {
+    replacements.set(start - 1, "\u00a0");
+  }
+  return { replacements, blocked };
+}
+
+function protectEnding(paragraph: Element, replacements: Map<number, string>): void {
+  if (!replacements.size) return;
+  let offset = 0;
+  for (const run of paragraphRuns(paragraph)) {
+    for (const node of Array.from(run.children)) {
+      if (node.localName === "rPr") continue;
+      if (node.localName === "t") {
+        const text = node.textContent ?? "";
+        const updated = text.replace(/[ \u00ad]/g,
+          (char, index) => replacements.get(offset + index) ?? char);
+        if (updated !== text) node.textContent = updated;
+        offset += text.length;
+      } else {
+        if (node.localName === "softHyphen" && replacements.has(offset)) {
+          run.removeChild(node);
+        }
+        offset++;
+      }
+    }
+  }
+}
+
 function editParagraph(
   doc: Document,
   paragraph: Element,
   mode: Mode,
-  cache: Map<string, number[]>
+  cache: Map<string, number[]>,
+  blocked?: Set<number>
 ): number {
   const before = readParagraphText(paragraph);
 
@@ -459,6 +508,7 @@ function editParagraph(
       before,
       cache
     );
+    blocked?.forEach(position => positions.delete(position));
 
     if (!positions.size) return 0;
 
@@ -508,7 +558,8 @@ function editParagraphXml(
   mode: Mode,
   cache: Map<string, number[]>,
   expectedParagraphs = 1,
-  inspection?: BlockInspection
+  inspection?: BlockInspection,
+  protectEndings = false
 ): XmlEdit | null {
   const doc = parseOoxml(xml);
   const body = getDocumentBody(doc);
@@ -545,13 +596,24 @@ function editParagraphXml(
   }
 
   let count = 0;
+  let endings = 0;
   for (const paragraph of paragraphs) {
-    count += editParagraph(doc, paragraph, mode, cache);
+    let blocked: Set<number> | undefined;
+    if (protectEndings) {
+      const protection = endingProtection(readParagraphText(paragraph));
+      protectEnding(paragraph, protection.replacements);
+      endings += protection.replacements.size;
+      blocked = protection.replacements.size
+        ? endingProtection(readParagraphText(paragraph)).blocked
+        : protection.blocked;
+    }
+    if (mode !== "endings") count += editParagraph(doc, paragraph, mode, cache, blocked);
   }
 
   return {
-    xml: count ? new XMLSerializer().serializeToString(doc) : "",
+    xml: count || endings ? new XMLSerializer().serializeToString(doc) : "",
     count,
+    endings,
   };
 }
 
@@ -561,7 +623,8 @@ function editParagraphXml(
 async function processHyphenation(
   context: Word.RequestContext,
   mode: Mode,
-  report?: (summary: string) => void
+  report?: (summary: string) => void,
+  protectEndings = mode === "endings"
 ): Promise<number> {
   const started = performance.now();
   const timings = { load: 0, read: 0, write: 0 };
@@ -603,12 +666,13 @@ async function processHyphenation(
   const cache = new Map<string, number[]>();
 
   let totalCount = 0;
+  let totalEndings = 0;
   let imports = 0;
 
   async function processBatch(batch: Word.Paragraph[]): Promise<void> {
     // Keep adjacent paragraphs together for a single import, but skip a whole
     // block before requesting OOXML when none of its words can qualify.
-    const needsXml = mode === "remove"
+    const needsXml = mode === "remove" || protectEndings
       ? batch
       : batch.filter(paragraph => HAS_LONG_WORD.test(paragraph.text));
     if (!needsXml.length) return;
@@ -621,13 +685,14 @@ async function processHyphenation(
       await sync("read");
 
       const inspection: BlockInspection = {};
-      const edit = editParagraphXml(source.value, mode, cache, batch.length, inspection);
+      const edit = editParagraphXml(source.value, mode, cache, batch.length, inspection, protectEndings);
       if (edit) {
-        if (edit.count) {
+        if (edit.xml) {
           range.insertOoxml(edit.xml, Word.InsertLocation.replace);
           await sync("write");
           importedChars += edit.xml.length;
           totalCount += edit.count;
+          totalEndings += edit.endings;
           imports++;
         }
         return;
@@ -675,7 +740,7 @@ async function processHyphenation(
       edit: editParagraphXml(
         source.xml.value,
         mode,
-        cache
+        cache, 1, undefined, protectEndings
       ),
     }));
 
@@ -684,7 +749,7 @@ async function processHyphenation(
 
     // Write only changed paragraphs.
     for (const { paragraph, edit } of edits) {
-      if (!edit?.count) continue;
+      if (!edit?.xml) continue;
 
       paragraph.insertOoxml(
         edit.xml,
@@ -692,6 +757,7 @@ async function processHyphenation(
       );
 
       batchCount += edit.count;
+      totalEndings += edit.endings;
       batchParagraphs++;
       importedChars += edit.xml.length;
     }
@@ -743,7 +809,7 @@ async function processHyphenation(
     blockFallbacks,
   });
 
-  return totalCount;
+  return mode === "endings" ? totalEndings : totalCount;
 }
 
 
@@ -751,9 +817,14 @@ async function processHyphenation(
 
 export async function insertSoftHyphens(
   context: Word.RequestContext,
-  report?: (summary: string) => void
+  report?: (summary: string) => void,
+  protectEndings = false
 ): Promise<number> {
-  return processHyphenation(context, "insert", report);
+  return processHyphenation(context, "insert", report, protectEndings);
+}
+
+export async function protectParagraphEndings(context: Word.RequestContext): Promise<number> {
+  return processHyphenation(context, "endings");
 }
 
 
