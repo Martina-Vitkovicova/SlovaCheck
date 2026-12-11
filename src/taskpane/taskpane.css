@@ -1,0 +1,291 @@
+
+:root {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --text: #20252b;
+  --muted: #626c78;
+  --line: #dce1e7;
+  --soft: #f5f7fa;
+  --accent: #185abd;
+  --hover: #124995;
+  --error: #a4262c;
+
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Base layout */
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+#app-body {
+  max-width: 520px;
+  margin: auto;
+  padding: 16px 12px 22px;
+}
+
+.pane-description {
+  margin: 0 0 16px;
+}
+
+.loading {
+  padding: 16px;
+  color: var(--muted);
+}
+
+/* Options group */
+
+.settings {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.group {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.feature + .feature {
+  border-top: 1px solid var(--line);
+}
+
+/* Individual options */
+
+.option-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  padding: 12px 10px;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--soft);
+}
+
+.option-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.option-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.description {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* Checkboxes */
+
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 1px 0 0;
+
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* General buttons */
+
+button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Expandable settings buttons */
+
+button.expand {
+  display: grid;
+  place-items: center;
+
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+
+  margin: 9px 8px 0 0;
+  padding: 0;
+
+  color: var(--muted);
+  background: var(--soft);
+
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+button.expand:hover:not(:disabled) {
+  background: #e9edf3;
+  color: var(--text);
+}
+
+.expand span {
+  width: 7px;
+  height: 7px;
+
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.expand[aria-expanded="true"] span {
+  transform: translateY(2px) rotate(225deg);
+}
+
+/* Additional settings */
+
+.suboptions {
+  display: grid;
+  gap: 4px;
+
+  margin: 0 8px 8px 34px;
+  padding: 8px;
+
+  background: var(--soft);
+  border-radius: 6px;
+}
+
+.suboptions label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+select {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+/* Main action */
+
+.actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#run {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  color: #ffffff;
+  background: var(--accent);
+
+  border: none;
+  border-radius: 6px;
+}
+
+#run:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+fieldset:disabled {
+  opacity: 0.6;
+}
+
+fieldset:disabled label,
+fieldset:disabled input,
+fieldset:disabled select {
+  cursor: default;
+}
+
+/* Processing status */
+
+#status {
+  padding: 10px;
+
+  font-size: 12px;
+  line-height: 1.5;
+
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+
+  background: var(--soft);
+  border-radius: 6px;
+}
+
+#status[data-kind="success"] {
+  border-left: 3px solid #388e3c;
+}
+
+#status[data-kind="error"] {
+  color: var(--error);
+  border-left: 3px solid var(--error);
+}
+
+#status[data-kind="busy"] {
+  border-left: 3px solid var(--accent);
+}
+
+/* Accessibility */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Narrow sidebar */
+
+@media (max-width: 250px) {
+  #app-body {
+    padding-inline: 8px;
+  }
+
+  .suboptions {
+    margin-left: 12px;
+  }
+
+  .option {
+    padding-inline: 8px;
+  }
+}
+

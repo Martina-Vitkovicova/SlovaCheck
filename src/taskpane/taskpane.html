@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>SlovaCheck</title>
+
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+
+  <link rel="stylesheet" href="taskpane.css">
+</head>
+
+<body>
+  <p id="sideload-msg" class="loading">
+    Načítavam SlovaCheck…
+  </p>
+
+  <main id="app-body" hidden>
+    <fieldset id="settings" class="settings">
+      <div class="group">
+
+        <!-- Pevné medzery -->
+        <div class="feature">
+          <div class="option-row">
+            <label class="option">
+              <input type="checkbox" id="nbsp-enabled" checked>
+
+              <span class="option-copy">
+                <span class="option-title">
+                  Pridať pevné medzery
+                </span>
+
+                <span class="description">
+                  Krátke predložky a spojky nezostanú na konci riadka.
+                </span>
+              </span>
+            </label>
+
+            <button
+              type="button"
+              class="expand"
+              id="nbsp-toggle"
+              aria-label="Nastavenia pevných medzier"
+              aria-expanded="false"
+              aria-controls="nbsp-options"
+              title="Nastavenia">
+              <span aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="suboptions" id="nbsp-options" hidden>
+            <label for="nbsp-length">
+              Dĺžka predložiek a spojok
+            </label>
+
+            <select id="nbsp-length">
+              <option value="1">1 písmeno</option>
+              <option value="2" selected>1–2 písmená</option>
+              <option value="3">1–3 písmená</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Zbytočné medzery -->
+        <div class="feature">
+          <div class="option-row">
+            <label class="option">
+              <input type="checkbox" id="remove-spaces" checked>
+
+              <span class="option-copy">
+                <span class="option-title">
+                  Odstrániť zbytočné medzery
+                </span>
+
+                <span class="description">
+                  Odstráni medzery navyše.
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Úvodzovky -->
+        <div class="feature">
+          <div class="option-row">
+            <label class="option">
+              <input type="checkbox" id="fix-quotes" checked>
+
+              <span class="option-copy">
+                <span class="option-title">
+                  Opraviť úvodzovky
+                </span>
+
+                <span class="description">
+                  Použije správne slovenské úvodzovky „…“.
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Delenie slov -->
+        <div class="feature">
+          <div class="option-row">
+            <label class="option">
+              <input type="checkbox" id="fix-hyphenation">
+
+              <span class="option-copy">
+                <span class="option-title">
+                  Upraviť delenie slov
+                </span>
+
+                <span class="description">
+                  Umožní rozdeliť slová na konci riadka.
+                </span>
+              </span>
+            </label>
+
+            <button
+              type="button"
+              class="expand"
+              id="hyphen-toggle"
+              aria-label="Nastavenia delenia slov"
+              aria-expanded="false"
+              aria-controls="hyphen-options"
+              title="Nastavenia"
+              hidden>
+              <span aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="suboptions" id="hyphen-options" hidden>
+            <label for="hyphen-mode">
+              Delenie slov
+            </label>
+
+            <select id="hyphen-mode">
+              <option value="insert" selected>
+                Pridať delenie slov
+              </option>
+
+              <option value="remove">
+                Odstrániť delenie slov
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Odseky -->
+        <div class="feature">
+          <div class="option-row">
+            <label class="option">
+              <input type="checkbox" id="fix-indent">
+
+              <span class="option-copy">
+                <span class="option-title">
+                  Upraviť odseky
+                </span>
+
+                <span class="description">
+                  Zjednotí odsadenie a odstráni medzery medzi odsekmi.
+                </span>
+              </span>
+            </label>
+
+            <button
+              type="button"
+              class="expand"
+              id="indent-toggle"
+              aria-label="Nastavenia odsekov"
+              aria-expanded="false"
+              aria-controls="indent-options"
+              title="Nastavenia"
+              hidden>
+              <span aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="suboptions" id="indent-options" hidden>
+            <label for="indent-size">
+              Odsadenie odseku
+            </label>
+
+            <select id="indent-size">
+              <option value="0">Bez odsadenia</option>
+              <option value="0.3">0,3 cm</option>
+              <option value="0.5" selected>0,5 cm</option>
+              <option value="0.75">0,75 cm</option>
+              <option value="1">1 cm</option>
+              <option value="1.25">1,25 cm</option>
+              <option value="1.5">1,5 cm</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Osamotené riadky -->
+        <div class="feature">
+          <div class="option-row">
+            <label class="option">
+              <input type="checkbox" id="fix-widows">
+
+              <span class="option-copy">
+                <span class="option-title">
+                  Zabrániť osamoteným riadkom
+                </span>
+
+                <span class="description">
+                  Pomáha udržať aspoň dva riadky odseku na každej strane.
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+      </div>
+    </fieldset>
+
+    <!-- Hlavné tlačidlo a výsledok -->
+    <div class="actions">
+      <button id="run" type="button">
+        Upraviť dokument
+      </button>
+
+      <div
+        id="status"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        hidden>
+      </div>
+    </div>
+
+  </main>
+</body>
+</html>

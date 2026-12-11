@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# IDE settings
+.idea/
+.vscode/
+
+# Unused assets
+assets/old/
+svistcheck.vectorcraft
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Certificates
+*.pem
+*.key
+*.pfx
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
