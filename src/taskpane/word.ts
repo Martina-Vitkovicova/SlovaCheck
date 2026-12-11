@@ -287,6 +287,8 @@ export async function runWord(): Promise<void> {
     getSelect("hyphen-mode").value;
 
   const results: string[] = [];
+  let hyphenationTiming = "";
+  const started = performance.now();
 
   isRunning = true;
 
@@ -382,6 +384,7 @@ export async function runWord(): Promise<void> {
 
       // 6. Hyphenation.
       if (fixHyphenationEnabled) {
+        const recordTiming = (summary: string) => { hyphenationTiming = summary; };
         if (hyphenMode === "remove") {
           showStatus(
             "Odstraňujem delenie slov…",
@@ -389,7 +392,7 @@ export async function runWord(): Promise<void> {
           );
 
           const count =
-            await removeSoftHyphens(context);
+            await removeSoftHyphens(context, recordTiming);
 
           results.push(
             `Odstránené miesta delenia slov: ${count}`
@@ -402,7 +405,7 @@ export async function runWord(): Promise<void> {
           );
 
           const count =
-            await insertSoftHyphens(context);
+            await insertSoftHyphens(context, recordTiming);
 
           results.push(
             `Pridané miesta delenia slov: ${count}`
@@ -410,6 +413,10 @@ export async function runWord(): Promise<void> {
         }
       }
     });
+
+    if (hyphenationTiming) {
+      results.push(hyphenationTiming, `Celkový čas úprav: ${((performance.now() - started) / 1000).toFixed(2)} s.`);
+    }
 
     showStatus(
       ["Vykonané úpravy:", ...results].join("\n"),
