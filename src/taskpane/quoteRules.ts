@@ -8,34 +8,52 @@ interface QuoteEdit {
 const DOUBLE_QUOTES = /["„“”«»]/g;
 const SINGLE_QUOTES = /['‚‘’]/g;
 
+function findQuotePairs(
+  text: string,
+  pattern: RegExp
+): [RegExpMatchArray, RegExpMatchArray][] {
+  const pairs: [RegExpMatchArray, RegExpMatchArray][] = [];
+  let opening: RegExpMatchArray | undefined;
+
+  for (const quote of text.matchAll(pattern)) {
+    const index = quote.index!;
+    const mark = quote[0];
+    const before = text.charAt(index - 1);
+    const after = text.charAt(index + 1);
+
+    // Apostrophes inside words do not delimit quotations.
+    if (/['‘’]/u.test(mark) && /[\p{L}\p{N}]/u.test(before) &&
+        /[\p{L}\p{N}]/u.test(after)) continue;
+
+    const opens = Boolean(after) && !/\s/u.test(after) &&
+      (!before || /[\s([{—–,:;!?]/u.test(before));
+    const closes = Boolean(before) && !/\s/u.test(before) &&
+      (!after || /[\s)\]},.!?:;…—–]/u.test(after));
+
+    if (/[„«‚]/u.test(mark) || (opens && !closes && !/[”»’]/u.test(mark))) {
+      // A clear new opener supersedes an earlier unmatched opener.
+      opening = quote;
+      continue;
+    }
+
+    if (!opening || (!closes && !/[”»’]/u.test(mark))) continue;
+    if (text.slice(opening.index! + 1, index).trim()) {
+      pairs.push([opening, quote]);
+    }
+    opening = undefined;
+  }
+
+  return pairs;
+}
+
 export function getQuoteEdits(text: string): QuoteEdit[] {
   const edits: QuoteEdit[] = [];
 
-  const quotes = [...text.matchAll(DOUBLE_QUOTES)];
-
-  // Skip paragraphs with unpaired double quotation marks.
-  if (quotes.length % 2 !== 0) {
-    return edits;
-  }
-
-  for (let i = 0; i < quotes.length; i += 2) {
-    const opening = quotes[i];
-    const closing = quotes[i + 1];
-
+  for (const [opening, closing] of findQuotePairs(text, DOUBLE_QUOTES)) {
     const start = opening.index!;
     const end = closing.index!;
 
-    // Avoid empty quotations and likely measurement symbols.
     const content = text.slice(start + 1, end);
-
-    if (!content.trim()) continue;
-
-    if (
-      opening[0] === '"' &&
-      /\d/.test(text.charAt(start - 1))
-    ) {
-      continue;
-    }
 
     // Correct opening quotation mark.
     if (opening[0] !== "„") {
@@ -55,35 +73,22 @@ export function getQuoteEdits(text: string): QuoteEdit[] {
       });
     }
 
-    // Find nested single quotation marks.
-    const nested = [...content.matchAll(SINGLE_QUOTES)]
-      .filter(match => {
-        const pos = match.index!;
-
-        const before = content.charAt(pos - 1);
-        const after = content.charAt(pos + 1);
-
-        // Preserve apostrophes inside words.
-        return !(
-          /[\p{L}\p{N}]/u.test(before) &&
-          /[\p{L}\p{N}]/u.test(after)
-        );
-      });
-
-    // Correct only paired nested quotations.
-    if (nested.length % 2 !== 0) continue;
-
-    nested.forEach((match, j) => {
-      const replacement = j % 2 === 0 ? "‚" : "‘";
-
-      if (match[0] !== replacement) {
+    for (const [nestedOpening, nestedClosing] of findQuotePairs(content, SINGLE_QUOTES)) {
+      if (nestedOpening[0] !== "‚") {
         edits.push({
-          index: start + 1 + match.index!,
-          original: match[0],
-          replacement,
+          index: start + 1 + nestedOpening.index!,
+          original: nestedOpening[0],
+          replacement: "‚",
         });
       }
-    });
+      if (nestedClosing[0] !== "‘") {
+        edits.push({
+          index: start + 1 + nestedClosing.index!,
+          original: nestedClosing[0],
+          replacement: "‘",
+        });
+      }
+    }
   }
 
   return edits.sort((a, b) => a.index - b.index);
