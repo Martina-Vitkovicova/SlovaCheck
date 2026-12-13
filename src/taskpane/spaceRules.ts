@@ -1,39 +1,104 @@
 
-export async function removeRedundantSpaces(
+interface SpaceEdit {
+  start: number;
+  original: string;
+  replacement: string;
+}
+
+async function applySpaceEdits(
+  context: Word.RequestContext,
+  paragraph: Word.Paragraph,
+  edits: SpaceEdit[]
+): Promise<number> {
+  if (!edits.length) return 0;
+
+  // Match each whitespace character by its occurrence in the paragraph.
+  // Adjacent edits can share a neighboring letter without sharing a range.
+  const ranges = new Map<number, Word.Range>();
+  const characters = new Set(edits.flatMap(edit => Array.from(edit.original)));
+  const searches = Array.from(characters, character => {
+    const results = paragraph.search(character, {
+      matchWildcards: false,
+      ignoreSpace: false,
+    });
+    results.load("items/text");
+    return { character, results };
+  });
+
+  await context.sync();
+
+  for (const { character, results } of searches) {
+    const indices = Array.from(paragraph.text.matchAll(
+      new RegExp(character, "gu")
+    ), match => match.index!);
+    const matches = results.items.filter(range => range.text === character);
+    if (matches.length !== indices.length) continue;
+    indices.forEach((index, i) => ranges.set(index, matches[i]));
+  }
+
+  const targets = edits.flatMap(edit => {
+    const first = ranges.get(edit.start);
+    const last = ranges.get(edit.start + edit.original.length - 1);
+    if (!first || !last) return [];
+    const range = first === last ? first : first.expandTo(last);
+    range.load("text");
+    return [{ ...edit, range }];
+  });
+  if (!targets.length) return 0;
+
+  await context.sync();
+
+  let count = 0;
+  for (const { original, replacement, range } of targets.reverse()) {
+    if (range.text !== original) continue;
+    if (replacement) {
+      range.insertText(replacement, Word.InsertLocation.replace);
+    } else {
+      range.delete();
+    }
+    count += original.length - replacement.length || 1;
+  }
+  if (count) await context.sync();
+  return count;
+}
+
+export async function insertThousandsSpaces(
   context: Word.RequestContext
 ): Promise<number> {
-  const body = context.document.body;
-  const paragraphs = body.paragraphs;
-
+  const paragraphs = context.document.body.paragraphs;
   paragraphs.load("items/text");
   await context.sync();
 
   let count = 0;
+  for (const paragraph of paragraphs.items) {
+    // Look ahead at the next group without consuming the digit needed by
+    // the following separator in a number such as 1 234 567.
+    const edits = Array.from(
+      paragraph.text.matchAll(/[0-9] (?=[0-9]{3}(?![\p{L}\p{N}\p{M}]))/gu),
+      match => ({ start: match.index! + 1, original: " ", replacement: "\u00A0" })
+    );
+    count += await applySpaceEdits(context, paragraph, edits);
+  }
+  return count;
+}
 
+export async function removeRedundantSpaces(
+  context: Word.RequestContext
+): Promise<number> {
+  const paragraphs = context.document.body.paragraphs;
+  paragraphs.load("items/text");
+  await context.sync();
+
+  let count = 0;
   for (const paragraph of paragraphs.items) {
     const text = paragraph.text;
+    const edits: SpaceEdit[] = [];
+    for (const match of text.matchAll(/\S([ \u00A0\u202F]+)(?=\S)/gu)) {
+      const spaces = match[1];
+      const right = text.charAt(match.index! + match[0].length);
+      const beforePunctuation = /[,.;:!?\u2026]/u.test(right);
+      if (spaces.length < 2 && !beforePunctuation) continue;
 
-    // Find spaces between non-whitespace characters.
-    const regex = /(\S)([ \u00A0\u202F]+)(?=\S)/gu;
-
-    const searches = [];
-
-    for (const match of text.matchAll(regex)) {
-      const left = match[1];
-      const spaces = match[2];
-      const right = text.charAt(
-        match.index! + match[0].length
-      );
-
-      // Remove spaces before punctuation.
-      const beforePunctuation =
-        /[,.;:!?…]/.test(right);
-
-      if (spaces.length < 2 && !beforePunctuation) {
-        continue;
-      }
-
-      // Preserve an existing non-breaking space.
       const replacement = beforePunctuation
         ? ""
         : spaces.includes("\u00A0")
@@ -41,117 +106,12 @@ export async function removeRedundantSpaces(
           : spaces.includes("\u202F")
             ? "\u202F"
             : " ";
-
-      const original = left + spaces + right;
-
-      // Avoid applying the same search twice.
-      if (searches.some(s => s.original === original)) {
-        continue;
-      }
-
-      const results = paragraph.search(original, {
-        matchWildcards: false,
-        matchCase: true,
-        ignoreSpace: false,
-        ignorePunct: false,
-      });
-
-      results.load("items/text");
-
-      searches.push({
-        original,
-        left,
-        right,
-        spaces,
-        replacement,
-        results,
-      });
+      edits.push({ start: match.index! + 1, original: spaces, replacement });
     }
-
-    if (searches.length === 0) continue;
-
-    await context.sync();
-
-    const targets = [];
-
-    for (const search of searches) {
-      for (const range of search.results.items) {
-        // Verify the exact text before editing.
-        if (range.text !== search.original) continue;
-
-        const leftMatches = range.search(search.left, {
-          matchWildcards: false,
-          matchCase: true,
-        });
-
-        const rightMatches = range.search(search.right, {
-          matchWildcards: false,
-          matchCase: true,
-        });
-
-        leftMatches.load("items/text");
-        rightMatches.load("items/text");
-
-        targets.push({
-          ...search,
-          leftMatches,
-          rightMatches,
-        });
-      }
-    }
-
-    await context.sync();
-
-    const edits = [];
-
-    for (const target of targets) {
-      const left = target.leftMatches.items[0];
-      const right = target.rightMatches.items.at(-1);
-
-      if (!left || !right) continue;
-
-      const spaceRange = left
-        .getRange(Word.RangeLocation.end)
-        .expandTo(
-          right.getRange(Word.RangeLocation.start)
-        );
-
-      spaceRange.load("text");
-
-      edits.push({
-        range: spaceRange,
-        original: target.spaces,
-        replacement: target.replacement,
-      });
-    }
-
-    await context.sync();
-
-    for (const edit of edits) {
-      // Never replace anything except the expected spaces.
-      if (edit.range.text !== edit.original) continue;
-
-      if (edit.replacement === "") {
-        edit.range.delete();
-      } else {
-        edit.range.insertText(
-          edit.replacement,
-          Word.InsertLocation.replace
-        );
-      }
-
-      count +=
-        edit.original.length - edit.replacement.length;
-    }
-
-    await context.sync();
+    count += await applySpaceEdits(context, paragraph, edits);
   }
 
-  console.log("Removed spaces:", count);
-
-  count += await removeParagraphEdgeSpaces(context);
-
-  return count;
+  return count + await removeParagraphEdgeSpaces(context);
 }
 
 

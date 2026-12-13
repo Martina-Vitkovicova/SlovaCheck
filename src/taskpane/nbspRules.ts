@@ -102,12 +102,6 @@ export const NBSP_RULES: NbspRule[] = [
     ],
   },
   {
-    checkboxId: "nbsp-thousands",
-    patterns: [
-      "[0-9] [0-9][0-9][0-9]>",
-    ],
-  },
-  {
     checkboxId: "nbsp-dates",
     patterns: [
       "[0-9]. [0-9]{1,2}.",

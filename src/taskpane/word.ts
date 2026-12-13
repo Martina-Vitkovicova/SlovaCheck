@@ -1,6 +1,6 @@
 
 import { NBSP_RULES } from "./nbspRules";
-import { removeRedundantSpaces } from "./spaceRules";
+import { insertThousandsSpaces, removeRedundantSpaces } from "./spaceRules";
 import { fixQuotationMarks } from "./quoteRules";
 
 import {
@@ -249,7 +249,7 @@ async function insertNonBreakingSpaces(
     );
   }
 
-  return totalCount;
+  return totalCount + await insertThousandsSpaces(context);
 }
 
 
