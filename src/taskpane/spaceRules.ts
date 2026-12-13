@@ -133,110 +133,43 @@ async function removeParagraphEdgeSpaces(
 
     const leading =
       text.match(/^[ \u00A0\u202F\t]+/)?.[0] ?? "";
+    // Remove each run of spaces between indentation tabs independently.
+    const leadingEdits = Array.from(
+      leading.matchAll(/[ \u00A0\u202F]+/gu),
+      match => ({ start: match.index!, original: match[0], replacement: "" })
+    );
+    count += await applySpaceEdits(context, paragraph, leadingEdits);
 
     const trailing =
       text.match(/[ \u00A0\u202F\t]+$/)?.[0] ?? "";
 
-    if (!leading && !trailing) continue;
+    if (!trailing) continue;
 
-    const content = paragraph.getRange(
-      Word.RangeLocation.content
-    );
-
-    const edits: {
-      range: Word.Range;
-      expected: string;
-    }[] = [];
-
-    const options = {
+    // Find the last non-whitespace character.
+    const lastChar = text.charAt(text.length - trailing.length - 1);
+    const matches = paragraph.search(lastChar, {
       matchWildcards: false,
       matchCase: true,
       ignoreSpace: false,
       ignorePunct: false,
-    };
-
-    // Find the first non-whitespace character.
-    if (leading) {
-      const firstChar = text.charAt(leading.length);
-
-      const matches = paragraph.search(
-        firstChar,
-        options
-      );
-
-      matches.load("items/text");
-      await context.sync();
-
-      const first = matches.items.find(
-        range => range.text === firstChar
-      );
-
-      if (first) {
-        const range = content
-          .getRange(Word.RangeLocation.start)
-          .expandTo(
-            first.getRange(Word.RangeLocation.start)
-          );
-
-        range.load("text");
-
-        edits.push({
-          range,
-          expected: leading,
-        });
-      }
-    }
-
-    // Find the last non-whitespace character.
-    if (trailing) {
-      const lastChar = text.charAt(
-        text.length - trailing.length - 1
-      );
-
-      const matches = paragraph.search(
-        lastChar,
-        options
-      );
-
-      matches.load("items/text");
-      await context.sync();
-
-      const exact = matches.items.filter(
-        range => range.text === lastChar
-      );
-
-      const last = exact[exact.length - 1];
-
-      if (last) {
-        const range = last
-          .getRange(Word.RangeLocation.end)
-          .expandTo(
-            content.getRange(Word.RangeLocation.end)
-          );
-
-        range.load("text");
-
-        edits.push({
-          range,
-          expected: trailing,
-        });
-      }
-    }
-
-    if (!edits.length) continue;
-
+    });
+    matches.load("items/text");
     await context.sync();
 
-    for (const edit of edits.reverse()) {
-      // Delete only verified whitespace.
-      if (edit.range.text !== edit.expected) {
-        continue;
-      }
+    const exact = matches.items.filter(range => range.text === lastChar);
+    const last = exact[exact.length - 1];
+    if (!last) continue;
 
-      edit.range.delete();
-      count += edit.expected.length;
-    }
+    const content = paragraph.getRange(Word.RangeLocation.content);
+    const range = last.getRange(Word.RangeLocation.end).expandTo(
+      content.getRange(Word.RangeLocation.end)
+    );
+    range.load("text");
+    await context.sync();
 
+    if (range.text !== trailing) continue;
+    range.delete();
+    count += trailing.length;
     await context.sync();
   }
 
