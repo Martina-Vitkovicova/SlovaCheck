@@ -1,5 +1,5 @@
 
-import { NBSP_RULES } from "./nbspRules";
+import { insertNonBreakingSpaces } from "./nbspRules";
 import { removeRedundantSpaces } from "./spaceRules";
 import { fixQuotationMarks } from "./quoteRules";
 
@@ -160,96 +160,6 @@ function showStatus(
   status.textContent = message;
   status.dataset.kind = kind;
   status.hidden = false;
-}
-
-
-// Non-breaking spaces
-
-async function insertNonBreakingSpaces(
-  context: Word.RequestContext,
-  maxLength: number
-): Promise<number> {
-  const body = context.document.body;
-
-  const enabledRules = NBSP_RULES.filter(rule => {
-    switch (rule.checkboxId) {
-      case "nbsp-one":
-        return maxLength >= 1;
-
-      case "nbsp-two":
-        return maxLength >= 2;
-
-      case "nbsp-three":
-        return maxLength >= 3;
-
-      case "nbsp-ordinals":
-      case "nbsp-initials":
-        return false;
-
-      default:
-        return true;
-    }
-  });
-
-  let totalCount = 0;
-
-  for (const rule of enabledRules) {
-    const matches = rule.patterns.map(pattern => {
-      const results = body.search(pattern, {
-        matchWildcards: true,
-      });
-
-      results.load("items/text");
-
-      return results;
-    });
-
-    await context.sync();
-
-    const spaceResults = matches
-      .flatMap(results => results.items)
-      .map(range => {
-        const spaces = range.search(" ", {
-          matchWildcards: false,
-        });
-
-        spaces.load("items/text");
-
-        return spaces;
-      });
-
-    await context.sync();
-
-    let ruleCount = 0;
-
-    for (const spaces of spaceResults) {
-      const targets =
-        rule.checkboxId === "nbsp-dashes"
-          ? spaces.items.slice(0, 1)
-          : spaces.items;
-
-      for (const space of targets) {
-        if (space.text !== " ") continue;
-
-        space.insertText(
-          "\u00A0",
-          Word.InsertLocation.replace
-        );
-
-        ruleCount++;
-      }
-    }
-
-    await context.sync();
-
-    totalCount += ruleCount;
-
-    console.log(
-      `${rule.checkboxId}: ${ruleCount}`
-    );
-  }
-
-  return totalCount;
 }
 
 
