@@ -1,5 +1,5 @@
 const wordApi = {
-  RangeLocation: { start: "Start", end: "End", content: "Content" },
+  RangeLocation: { start: "Start", end: "End", content: "Content", whole: "Whole" },
   InsertLocation: { replace: "Replace" },
 };
 
