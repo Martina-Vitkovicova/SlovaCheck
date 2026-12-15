@@ -14,6 +14,15 @@ function findQuotePairs(
 ): [RegExpMatchArray, RegExpMatchArray][] {
   const pairs: [RegExpMatchArray, RegExpMatchArray][] = [];
   let opening: RegExpMatchArray | undefined;
+  let numericClosing: RegExpMatchArray | undefined;
+
+  function finishPair(closing: RegExpMatchArray) {
+    if (opening && text.slice(opening.index! + 1, closing.index).trim()) {
+      pairs.push([opening, closing]);
+    }
+    opening = undefined;
+    numericClosing = undefined;
+  }
 
   for (const quote of text.matchAll(pattern)) {
     const index = quote.index!;
@@ -31,18 +40,23 @@ function findQuotePairs(
       (!after || /[\s)\]},.!?:;…—–]/u.test(after));
 
     if (/[„«‚]/u.test(mark) || (opens && !closes && !/[”»’]/u.test(mark))) {
-      // A clear new opener supersedes an earlier unmatched opener.
+      if (numericClosing) finishPair(numericClosing);
       opening = quote;
       continue;
     }
 
     if (!opening || (!closes && !/[”»’]/u.test(mark))) continue;
-    if (text.slice(opening.index! + 1, index).trim()) {
-      pairs.push([opening, quote]);
+
+    // A straight quote after a digit may mark inches. Use it as the closer
+    // only if no later closer appears before the next quotation or paragraph end.
+    if (mark === '"' && /[0-9]/u.test(before)) {
+      numericClosing ??= quote;
+      continue;
     }
-    opening = undefined;
+    finishPair(quote);
   }
 
+  if (numericClosing) finishPair(numericClosing);
   return pairs;
 }
 

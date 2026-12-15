@@ -31,10 +31,10 @@ test("trims leading and trailing spaces", async () => {
   await assertCleanedSpaces("  Dnes je pekne.  ", "Dnes je pekne.", 4);
 });
 
-test("cleans both gaps when search matches overlap", { todo: "Literal matches share a letter" }, async () => {
+test("cleans repeated spaces on both sides of a single-letter word", async () => {
   await assertCleanedSpaces("Mama  a  aj otec prišli.", "Mama a aj otec prišli.", 2);
 });
 
-test("preserves tabs used for leading indentation", { todo: "Leading tabs are currently trimmed" }, async () => {
+test("preserves tabs used for leading indentation", async () => {
   await assertCleanedSpaces("\t Dnes je pekne.", "\tDnes je pekne.", 1);
 });
