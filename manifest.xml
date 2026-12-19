@@ -8,6 +8,7 @@
   <Description DefaultValue="Nástroj na úpravu slovenského textu."/>
   <IconUrl DefaultValue="https://localhost:3000/assets/slovacheck-icon-32.png"/>
   <HighResolutionIconUrl DefaultValue="https://localhost:3000/assets/slovacheck-icon-64.png"/>
+  <SupportUrl DefaultValue="https://github.com/Martina-Vitkovicova/SlovaCheck/issues"/>
   <Hosts>
     <Host Name="Document"/>
   </Hosts>
