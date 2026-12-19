@@ -328,26 +328,18 @@ export async function runWord(): Promise<void> {
     );
 
   } catch (error) {
-    console.error(error);
-
-    if (error instanceof OfficeExtension.Error) {
-      console.error(
-        "Debug info:",
-        JSON.stringify(error.debugInfo, null, 2)
-      );
+    if (typeof OfficeExtension !== "undefined" && error instanceof OfficeExtension.Error) {
+      console.error("SlovaCheck document processing failed", error.code);
+    } else {
+      console.error("SlovaCheck document processing failed");
     }
-
-    const message =
-      error instanceof Error
-        ? error.message
-        : String(error);
 
     const completed = results.length
       ? "\n\nDokončené kroky:\n" + results.join("\n")
       : "";
 
     showStatus(
-      `Úpravy sa nepodarilo dokončiť.\n${message}${completed}`,
+      `Úpravy sa nepodarilo dokončiť.${completed}`,
       "error"
     );
 
