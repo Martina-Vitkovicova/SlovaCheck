@@ -5,7 +5,6 @@ const CopyWebpackPlugin = require("copy-webpack-plugin");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 
 const urlDev = "https://localhost:3000/";
-const urlProd = "https://www.contoso.com/"; // CHANGE THIS TO YOUR PRODUCTION DEPLOYMENT LOCATION
 
 async function getHttpsOptions() {
   const httpsOptions = await devCerts.getHttpsServerOptions();
@@ -14,12 +13,22 @@ async function getHttpsOptions() {
 
 module.exports = async (env, options) => {
   const dev = options.mode === "development";
+  let manifestBaseUrl = urlDev;
+  if (!dev && env.publicUrl) {
+    const publicUrl = new URL(env.publicUrl);
+    if (publicUrl.protocol !== "https:" || publicUrl.username || publicUrl.password ||
+        publicUrl.search || publicUrl.hash) {
+      throw new Error("The public URL must be an HTTPS base URL without credentials, a query, or a fragment.");
+    }
+    if (!publicUrl.pathname.endsWith("/")) publicUrl.pathname += "/";
+    manifestBaseUrl = publicUrl.href.replaceAll("&", "&amp;");
+  }
+
   const config = {
-    devtool: "source-map",
+    devtool: dev ? "source-map" : false,
     entry: {
       polyfill: ["core-js/stable", "regenerator-runtime/runtime"],
       taskpane: ["./src/taskpane/taskpane.ts", "./src/taskpane/taskpane.html"],
-      commands: "./src/commands/commands.ts",
     },
     output: {
       clean: true,
@@ -66,19 +75,10 @@ module.exports = async (env, options) => {
             from: "manifest*.xml",
             to: "[name]" + "[ext]",
             transform(content) {
-              if (dev) {
-                return content;
-              } else {
-                return content.toString().replace(new RegExp(urlDev, "g"), urlProd);
-              }
+              return content.toString().replaceAll(urlDev, () => manifestBaseUrl);
             },
           },
         ],
-      }),
-      new HtmlWebpackPlugin({
-        filename: "commands.html",
-        template: "./src/commands/commands.html",
-        chunks: ["polyfill", "commands"],
       }),
     ],
     devServer: {

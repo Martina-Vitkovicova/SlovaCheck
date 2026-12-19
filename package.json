@@ -1,9 +1,9 @@
 {
-  "name": "office-addin-taskpane",
-  "version": "0.0.1",
+  "name": "slovacheck",
+  "version": "1.0.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/OfficeDev/Office-Addin-TaskPane.git"
+    "url": "https://github.com/Martina-Vitkovicova/SlovaCheck.git"
   },
   "license": "MIT",
   "config": {
@@ -63,5 +63,12 @@
   "browserslist": [
     "last 2 versions",
     "ie 11"
-  ]
+  ],
+  "description": "Microsoft Word add-in for Slovak typography and text formatting.",
+  "author": "Martina Vitkovičová",
+  "homepage": "https://github.com/Martina-Vitkovicova/SlovaCheck",
+  "bugs": {
+    "url": "https://github.com/Martina-Vitkovicova/SlovaCheck/issues"
+  },
+  "private": true
 }
