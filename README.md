@@ -17,9 +17,20 @@ SlovaCheck is a free Microsoft Word add-in that automatically corrects Slovak ty
 
 1. Download [manifest.xml](https://martina-vitkovicova.github.io/SlovaCheck/manifest.xml).
 2. Open a document in Word for the web.
-3. Go to **Home → Add-ins → More Settings**.
-4. Select **Upload My Add-in**.
-5. Upload the downloaded XML file.
+3. In the **Home** tab, click **Add-ins**.
+4. Click **More Add-ins** at the bottom of the menu.
+5. In the **My Add-ins** tab click **Manage My Add-ins** in the top-right corner.
+7. Select **Upload My Add-in**.
+8. Click **Browse**, select the downloaded `manifest.xml` file
+   and click **Upload**.
+
+SlovaCheck will appear in the Home ribbon next to **Add-ins**.
+
+The add-in interface is in Slovak.
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="SlovaCheck in Word for the web" width="320">
+</p>
 
 
 ## Usage
@@ -29,7 +40,6 @@ SlovaCheck is a free Microsoft Word add-in that automatically corrects Slovak ty
 3. Adjust optional settings if needed.
 4. Run the corrections and review the results.
 
-The add-in interface is in Slovak.
 
 ## Privacy
 
