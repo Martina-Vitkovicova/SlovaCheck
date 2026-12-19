@@ -1,0 +1,64 @@
+name: Test, build and deploy SlovaCheck
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - run: npm run build -- --env publicUrl=https://martina-vitkovicova.github.io/SlovaCheck/
+
+      - name: Include distribution notices
+        run: cp LICENSE THIRD_PARTY_NOTICES.md dist/
+
+      - name: Check production files
+        run: |
+          test -f dist/taskpane.html
+          test -f dist/manifest.xml
+          if grep -q 'localhost:3000' dist/manifest.xml; then exit 1; fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
